@@ -1,7 +1,6 @@
 import express from "express";
 import { addAnswer, addQuestion, addReplyToReview, addReview, deleteCourse, editCourse, genrateVideoUrl, getAdminAllCourses, getAllCourse, getCourseByUser, getSingleCourse, uploadCourse } from "../controllers/courseController";
 import { authorizeRoles, isAuthenticated } from "../middelware/auth";
-import { updateAccessToken } from "../controllers/userController";
 const courseRouter = express.Router();
 courseRouter.post(
   "/create-course",
@@ -62,7 +61,6 @@ courseRouter.put(
 
 courseRouter.put(
   "/add-reply",
-  updateAccessToken,
   isAuthenticated,
   authorizeRoles("admin"),
   addReplyToReview,
