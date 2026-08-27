@@ -6,6 +6,7 @@ import  jwt from 'jsonwebtoken';
 const emailRegexPattern: RegExp = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export interface IUser extends Document {
   _id: string;
+  clerkId?: string;
   name: string;
   email: string;
   password: string;
@@ -23,6 +24,13 @@ export interface IUser extends Document {
 
 const userSchema: Schema<IUser> = new mongoose.Schema(
   {
+    // Links this record to the Clerk user that owns it. Absent for any
+    // legacy accounts created before the Clerk migration.
+    clerkId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     name: {
       type: String,
       required: [true, "Please enter your email"],

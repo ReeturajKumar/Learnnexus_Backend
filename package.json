@@ -12,6 +12,7 @@
   "author": "Reeturaj Kumar",
   "license": "ISC",
   "dependencies": {
+    "@clerk/express": "^2.1.63",
     "axios": "^1.7.9",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.5.0",

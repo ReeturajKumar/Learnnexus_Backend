@@ -1,33 +1,48 @@
 import {Response, Request, NextFunction} from 'express';
 import { CatchAsyncError } from './catchAsyncErrors';
 import ErroHandler from '../utils/ErrorHandler';
-import  jwt, {JwtPayload} from 'jsonwebtoken';
+import { getAuth, clerkClient } from '@clerk/express';
 import userModel from '../models/userModel';
+
+
+// Finds the Mongo user linked to a Clerk identity, creating one on first
+// sight (e.g. the very first authenticated request after someone signs up
+// in Clerk). Mirrors what the old activateUser/socialAuth flows used to do.
+const findOrCreateUserByClerkId = async (clerkUserId: string) => {
+  const existing = await userModel.findOne({ clerkId: clerkUserId });
+  if (existing) {
+    return existing;
+  }
+
+  const clerkUser = await clerkClient.users.getUser(clerkUserId);
+
+  const primaryEmail =
+    clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId)
+      ?.emailAddress || clerkUser.emailAddresses[0]?.emailAddress;
+
+  if (!primaryEmail) {
+    throw new ErroHandler("Clerk account has no email address", 400);
+  }
+
+  return userModel.create({
+    clerkId: clerkUserId,
+    name: clerkUser.fullName || clerkUser.username || primaryEmail.split("@")[0],
+    email: primaryEmail,
+    avatar: clerkUser.imageUrl ? { public_id: "", url: clerkUser.imageUrl } : undefined,
+    isVerified: true,
+  });
+};
 
 
 //authenticated user
 export const isAuthenticated = CatchAsyncError(async(req:Request, res:Response, next:NextFunction) => {
-  const access_token = req.cookies.access_token;
+  const { userId: clerkUserId } = getAuth(req);
 
-  if (!access_token) {
+  if (!clerkUserId) {
     return next(new ErroHandler("Please login to access this resources", 401));
   }
 
-  let decoded: JwtPayload;
-  try {
-    decoded = jwt.verify(
-      access_token,
-      process.env.ACCESS_TOKEN as string
-    ) as JwtPayload;
-  } catch (error) {
-    return next(error);
-  }
-
-  if (!decoded) {
-    return next(new ErroHandler("Access token is not verified", 401));
-  }
-
-  const user = await userModel.findById(decoded.id);
+  const user = await findOrCreateUserByClerkId(clerkUserId);
 
   if (!user) {
     return next(new ErroHandler("Please login to access this resources", 401));

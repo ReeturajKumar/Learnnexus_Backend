@@ -2,6 +2,7 @@ import express, { NextFunction, Request, Response } from "express";
 export const app = express();
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import { clerkMiddleware } from "@clerk/express";
 import { ErrorMiddelware } from "./middelware/error";
 import userRouter from "./routes/userRoute";
 import courseRouter from "./routes/courseRoute";
@@ -28,6 +29,11 @@ app.use(
     credentials: true,
   })
 );
+
+// Reads the Clerk session (Authorization: Bearer <token> for this
+// cross-origin frontend) and attaches it to req; getAuth(req) in
+// middelware/auth.ts reads what this puts there.
+app.use(clerkMiddleware());
 
 //api request limit
 const limiter = rateLimit({
