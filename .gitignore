@@ -26,6 +26,9 @@ pnpm-debug.log*
 tmp/
 temp/
 
+# Locally-stored uploads (dev only - production uses S3, see utils/storage.ts)
+uploads/
+
 # OS files
 .DS_Store
 Thumbs.db

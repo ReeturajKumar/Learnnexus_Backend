@@ -1,5 +1,6 @@
 import express, { NextFunction, Request, Response } from "express";
 export const app = express();
+import path from "path";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { clerkMiddleware } from "@clerk/express";
@@ -44,6 +45,11 @@ const limiter = rateLimit({
 });
 
 app.use(limiter);
+
+// Locally-stored uploads (STORAGE_DRIVER=local, the dev default). In
+// production the "s3" driver serves files straight from the bucket, so this
+// route is simply unused there.
+app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
 //routes
 app.use("/api/v1", userRouter);

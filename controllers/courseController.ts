@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { CatchAsyncError } from "../middelware/catchAsyncErrors";
 import ErroHandler from "../utils/ErrorHandler";
-import cloudinary from "cloudinary";
+import * as storage from "../utils/storage";
 import { createCourse, getAllCourseService } from "../Services/courseService";
 import CourseModel from "../models/courseModel";
 import mongoose from "mongoose";
@@ -9,6 +9,15 @@ import sendMail from "../utils/sendMails";
 import NotificationModel from "../models/notificationModel";
 import userModel from "../models/userModel";
 import axios from "axios";
+
+// Admins can manage every course. Educators can only manage a course they
+// own. A course with no `instructor` at all (legacy data from before this
+// field existed) is treated as admin-only until an admin assigns an owner.
+const canManageCourse = (req: Request, course: { instructor?: any }) => {
+  if (req.user?.role === "admin") return true;
+  if (req.user?.role !== "educator") return false;
+  return !!course.instructor && course.instructor.toString() === req.user._id.toString();
+};
 
 // create course
 export const uploadCourse = CatchAsyncError(
@@ -18,15 +27,17 @@ export const uploadCourse = CatchAsyncError(
       const thumbnail = data.thumbnail;
 
       if (thumbnail) {
-        const myCloud = await cloudinary.v2.uploader.upload(thumbnail, {
-          folder: "courses",
-        });
+        const uploaded = await storage.uploadBase64(thumbnail, "courses");
 
         data.thumbnail = {
-          public_id: myCloud.public_id,
-          url: myCloud.secure_url,
+          public_id: uploaded.key,
+          url: uploaded.url,
         };
       }
+
+      // Always derive ownership from the authenticated user -- never trust
+      // an instructor id sent by the client.
+      data.instructor = req.user?._id;
 
       createCourse(data, res, next);
     } catch (error: any) {
@@ -48,20 +59,29 @@ export const editCourse = CatchAsyncError(
         return next(new ErroHandler("Course not found", 404));
       }
 
-      if (thumbnail && !thumbnail.startsWith("https")) {
-        await cloudinary.v2.uploader.destroy(courseData.thumbnail.public_id);
-
-        const myCloud = await cloudinary.v2.uploader.upload(thumbnail, {
-          folder: "courses",
-        });
-
-        data.thumbnail = {
-          public_id: myCloud.public_id,
-          url: myCloud.secure_url,
-        };
+      if (!canManageCourse(req, courseData)) {
+        return next(
+          new ErroHandler("You are not allowed to edit this course", 403)
+        );
       }
 
-      if (thumbnail.startsWith("https")) {
+      // Ownership is fixed at creation time -- ignore any instructor value
+      // a client tries to send in the edit payload.
+      delete data.instructor;
+
+      // A new image arrives as a base64 data URI; an unchanged one is just
+      // the URL we previously returned (works for local http:// URLs and S3
+      // https:// URLs alike, unlike the old "startsWith https" check).
+      if (thumbnail && thumbnail.startsWith("data:")) {
+        await storage.deleteFile(courseData.thumbnail?.public_id);
+
+        const uploaded = await storage.uploadBase64(thumbnail, "courses");
+
+        data.thumbnail = {
+          public_id: uploaded.key,
+          url: uploaded.url,
+        };
+      } else if (thumbnail) {
         data.thumbnail = {
           public_id: courseData?.thumbnail.public_id,
           url: courseData?.thumbnail.url,
@@ -89,9 +109,14 @@ export const getSingleCourse = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const courseId = req.params.id;
-      const course = await CourseModel.findById(courseId).select(
-        "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
-      );
+      const course = await CourseModel.findById(courseId)
+        .select(
+          "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
+        )
+        // bio + role (in addition to name/avatar) so the course details
+        // page's instructor card can show a real blurb and badge instead of
+        // generic placeholder text.
+        .populate("instructor", "name avatar bio role");
 
       res.status(200).json({
         success: true,
@@ -107,9 +132,13 @@ export const getSingleCourse = CatchAsyncError(
 export const getAllCourse = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const courses = await CourseModel.find().select(
-        "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
-      );
+      const courses = await CourseModel.find()
+        .select(
+          "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
+        )
+        // so course-listing cards (catalog, "Explore More Courses", etc.)
+        // can show a real instructor name/avatar instead of a placeholder.
+        .populate("instructor", "name avatar role");
 
       res.status(200).json({
         success: true,
@@ -411,6 +440,12 @@ export const addReplyToReview = CatchAsyncError(
         return next(new ErroHandler("Course not found", 404));
       }
 
+      if (!canManageCourse(req, course)) {
+        return next(
+          new ErroHandler("You are not allowed to reply on this course", 403)
+        );
+      }
+
       const review = course?.reviews?.find(
         (rev: any) => rev._id.toString() === reviewId
       );
@@ -445,18 +480,19 @@ export const addReplyToReview = CatchAsyncError(
   }
 );
 
-// get all course -- admin
+// get all course -- admin sees every course, educator sees only their own
 export const getAdminAllCourses = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      getAllCourseService(res);
+      const filter = req.user?.role === "admin" ? {} : { instructor: req.user?._id };
+      getAllCourseService(res, filter);
     } catch (error: any) {
       return next(new ErroHandler(error.message, 500));
     }
   }
 );
 
-// deleting course -- admin
+// deleting course -- admin, or the educator who owns it
 export const deleteCourse = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -464,6 +500,12 @@ export const deleteCourse = CatchAsyncError(
       const course = await CourseModel.findById(id);
       if (!course) {
         return next(new ErroHandler("Course not found", 404));
+      }
+
+      if (!canManageCourse(req, course)) {
+        return next(
+          new ErroHandler("You are not allowed to delete this course", 403)
+        );
       }
 
       await course.deleteOne({ id });
@@ -474,6 +516,35 @@ export const deleteCourse = CatchAsyncError(
       });
     } catch (error: any) {
       return next(new ErroHandler(error.message, 400));
+    }
+  }
+);
+
+// upload a course video file - stored locally in dev (uploads/videos),
+// uploaded to S3 in production (see utils/storage.ts). Returns a direct,
+// playable URL that gets saved as the lesson's videoUrl; CoursePlayer plays
+// it with a plain <video> tag instead of the VdoCipher OTP flow.
+export const uploadCourseVideo = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.file) {
+        return next(new ErroHandler("No video file provided", 400));
+      }
+
+      const uploaded = await storage.uploadFromPath(
+        req.file.path,
+        "videos",
+        req.file.filename,
+        req.file.mimetype
+      );
+
+      res.status(200).json({
+        success: true,
+        url: uploaded.url,
+        key: uploaded.key,
+      });
+    } catch (error: any) {
+      return next(new ErroHandler(error.message, 500));
     }
   }
 );

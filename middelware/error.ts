@@ -20,14 +20,6 @@ export const ErrorMiddelware = (
     );
   }
 
-  if (error.name === "JsonWebTokenError") {
-    error = new ErroHandler("Json web token is invalid, try again", 401);
-  }
-
-  if (error.name === "TokenExpiredError") {
-    error = new ErroHandler("Json web token is expired, try again", 401);
-  }
-
   const statusCode = error.statusCode || 500;
   const message = error.message || "Internal server error";
 

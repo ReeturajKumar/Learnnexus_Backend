@@ -2,7 +2,7 @@ import { NextFunction, Response, Request } from "express";
 import ErroHandler from "../utils/ErrorHandler";
 import { CatchAsyncError } from "../middelware/catchAsyncErrors";
 import LayoutModel from "../models/layoutModel";
-import cloudinary from "cloudinary";
+import * as storage from "../utils/storage";
 
 // Creating layout
 export const createLayout = CatchAsyncError(
@@ -16,16 +16,14 @@ export const createLayout = CatchAsyncError(
 
       if (type === "Banner") {
         const { image, title, subTitle } = req.body;
-        const myCloud = await cloudinary.v2.uploader.upload(image, {
-          folder: "layout",
-        });
+        const uploaded = await storage.uploadBase64(image, "layout");
 
         const banner = {
           type: "Banner",
          banner: {
           image: {
-            public_id: myCloud.public_id,
-            url: myCloud.secure_url,
+            public_id: uploaded.key,
+            url: uploaded.url,
           },
           title,
           subTitle,
@@ -96,15 +94,14 @@ export const editLayout = CatchAsyncError(
 
         let uploadedImage = bannerData.banner.image;
 
-        if (!image.startsWith("https")) {
-          // Upload only if it's a new image
-          const data = await cloudinary.v2.uploader.upload(image, {
-            folder: "layout",
-          });
+        // A new image arrives as a base64 data URI; an unchanged one is just
+        // the URL we previously returned.
+        if (image.startsWith("data:")) {
+          const data = await storage.uploadBase64(image, "layout");
 
           uploadedImage = {
-            public_id: data.public_id,
-            url: data.secure_url,
+            public_id: data.key,
+            url: data.url,
           } as any
         }
 

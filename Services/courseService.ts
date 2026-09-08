@@ -12,9 +12,10 @@ export const createCourse = CatchAsyncError(async(data: any, res: Response) => {
 })
 
 
-// get All course
-export const getAllCourseService = async (res:Response) => {
-  const courses = await CourseModel.find().sort({ createdAt: -1 });
+// get All course -- pass a filter (e.g. { instructor: userId }) to scope
+// results to one educator's own courses; {} returns everything (admin).
+export const getAllCourseService = async (res: Response, filter: object = {}) => {
+  const courses = await CourseModel.find(filter).sort({ createdAt: -1 });
   res.status(201).json({
     success: true,
     courses,

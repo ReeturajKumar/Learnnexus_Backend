@@ -50,6 +50,12 @@ export interface ICourse extends Document {
   courseData: ICourseData[];
   ratings?: number;
   purchased: number;
+  // The educator (or admin) who owns this course. Set automatically from
+  // the authenticated user on creation -- never trust a client-supplied
+  // value for this field. Optional at the schema level so courses created
+  // before this field existed don't fail validation; ownership checks
+  // treat a missing instructor as "admin-only" (see courseController).
+  instructor?: mongoose.Schema.Types.ObjectId;
 }
 
 const reviewSchema = new Schema<IReview>({
@@ -104,6 +110,7 @@ const courseSchema = new Schema<ICourse>(
     courseData: [courseDataSchema],
     ratings: { type: Number, default: 0 },
     purchased: { type: Number, default: 0 },
+    instructor: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true } 
 );

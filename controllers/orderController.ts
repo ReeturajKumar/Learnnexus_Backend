@@ -16,6 +16,13 @@ export const createOrder = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { courseId, payment_info } = req.body as IOrder;
+
+      const course: any = await CourseModel.findById(courseId);
+
+      if (!course) {
+        return next(new ErroHandler("Course not found", 404));
+      }
+
       if(payment_info){
         if("id" in payment_info){
           const paymentIntentId = payment_info.id;
@@ -23,6 +30,18 @@ export const createOrder = CatchAsyncError(
 
           if (paymentIntent.status !== "succeeded") {
             return next(new ErroHandler("Payment failed", 400));
+          }
+
+          // The PaymentIntent's amount/currency and metadata.courseId are
+          // set server-side in newPayment from the course's real price --
+          // cross-check them here so a tampered client (wrong amount, or a
+          // valid PaymentIntent for a *different*, cheaper course) can't
+          // buy its way into this course.
+          if (paymentIntent.metadata?.courseId !== courseId) {
+            return next(new ErroHandler("Payment does not match this course", 400));
+          }
+          if (paymentIntent.amount !== Math.round(course.price * 100)) {
+            return next(new ErroHandler("Payment amount does not match course price", 400));
           }
         }
       }
@@ -33,12 +52,6 @@ export const createOrder = CatchAsyncError(
 
       if (courseExistIUser) {
         return next(new ErroHandler("You already purchased this course", 400));
-      }
-
-      const course: any = await CourseModel.findById(courseId);
-
-      if (!course) {
-        return next(new ErroHandler("Course not found", 404));
       }
 
       const data: any = {
@@ -152,15 +165,41 @@ export const sendStripePublishableKey = CatchAsyncError(
   }
 );
 
-// stripe new payment
+// stripe new payment -- creates a PaymentIntent for one course. The amount
+// is always derived from the course's own price in the database, never
+// trusted from the client, so a tampered request can't pay less than the
+// listed price (createOrder cross-checks this again before granting access).
 export const newPayment = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const { courseId } = req.body;
+
+      const course: any = await CourseModel.findById(courseId);
+      if (!course) {
+        return next(new ErroHandler("Course not found", 404));
+      }
+
+      if (course.price <= 0) {
+        return next(
+          new ErroHandler("This course is free -- use the free enrollment endpoint", 400)
+        );
+      }
+
+      const user = await userModel.findById(req.user?._id);
+      const alreadyPurchased = user?.courses?.some(
+        (c: any) => c._id.toString() === courseId
+      );
+      if (alreadyPurchased) {
+        return next(new ErroHandler("You already purchased this course", 400));
+      }
+
       const myPayment = await stripe.paymentIntents.create({
-        amount: req.body.amount,
-        currency: "USD",
+        amount: Math.round(course.price * 100),
+        currency: "inr",
         metadata: {
           company: "LearnNexus",
+          courseId: course._id.toString(),
+          userId: req.user?._id?.toString(),
         },
         automatic_payment_methods: {
           enabled: true,
