@@ -11,7 +11,8 @@
     "migrate:roles": "ts-node scripts/migrateRoles.ts",
     "migrate:roles:dry-run": "ts-node scripts/migrateRoles.ts --dry-run",
     "seed:enrollment": "ts-node scripts/seedEnrollment.ts",
-    "seed:enrollment:dry-run": "ts-node scripts/seedEnrollment.ts --dry-run"
+    "seed:enrollment:dry-run": "ts-node scripts/seedEnrollment.ts --dry-run",
+    "seed:admin": "ts-node scripts/seedAdmin.ts"
   },
   "author": "Reeturaj Kumar",
   "license": "ISC",

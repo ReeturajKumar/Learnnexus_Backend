@@ -1,5 +1,5 @@
 import express from "express";
-import { addAnswer, addQuestion, addReplyToReview, addReview, deleteCourse, editCourse, genrateVideoUrl, getAdminAllCourses, getAllCourse, getCourseByUser, getSingleCourse, uploadCourse, uploadCourseVideo } from "../controllers/courseController";
+import { addAnswer, addQuestion, addReplyToReview, addReview, deleteCourse, editCourse, getAdminAllCourses, getAllCourse, getAllReviews, getCourseByUser, getSingleCourse, uploadCourse, uploadCourseVideo } from "../controllers/courseController";
 import { authorizeRoles, isAuthenticated } from "../middelware/auth";
 import { uploadVideo } from "../middelware/upload";
 const courseRouter = express.Router();
@@ -24,6 +24,8 @@ courseRouter.get(
 
 
 courseRouter.get("/get-course", getAllCourse);
+
+courseRouter.get("/get-reviews", getAllReviews);
 
 
 courseRouter.get(
@@ -67,11 +69,6 @@ courseRouter.put(
   addReplyToReview,
 );
 
-
-courseRouter.post(
-  "/getVdoCipherOTP",
-  genrateVideoUrl
-);
 
 courseRouter.post(
   "/upload-video",

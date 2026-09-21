@@ -1,6 +1,5 @@
 import express, { NextFunction, Request, Response } from "express";
 export const app = express();
-import path from "path";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { clerkMiddleware } from "@clerk/express";
@@ -10,7 +9,8 @@ import courseRouter from "./routes/courseRoute";
 import orderRouter from "./routes/orderRoute";
 import notificationRouter from "./routes/notificationRoute";
 import analyticsRouter from "./routes/analyticsRoute";
-import layoutRouter from "./routes/layoutRoute";
+import categoryRouter from "./routes/categoryRoute";
+import faqRouter from "./routes/faqRoute";
 import { rateLimit } from "express-rate-limit";
 
 //body parser
@@ -46,18 +46,14 @@ const limiter = rateLimit({
 
 app.use(limiter);
 
-// Locally-stored uploads (STORAGE_DRIVER=local, the dev default). In
-// production the "s3" driver serves files straight from the bucket, so this
-// route is simply unused there.
-app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
-
 //routes
 app.use("/api/v1", userRouter);
 app.use("/api/v1", courseRouter);
 app.use("/api/v1", orderRouter);
 app.use("/api/v1", notificationRouter);
 app.use("/api/v1", analyticsRouter);
-app.use("/api/v1", layoutRouter);
+app.use("/api/v1", categoryRouter);
+app.use("/api/v1", faqRouter);
 
 //test route
 app.get("/test", (_req: Request, res: Response) => {

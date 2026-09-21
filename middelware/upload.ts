@@ -3,11 +3,10 @@ import path from "path";
 import crypto from "crypto";
 import multer from "multer";
 
-// Large files (course videos) come in as multipart/form-data and always land
-// on local disk first (in a scratch folder), regardless of environment -
-// storage.ts then either leaves them there (local driver) or streams them up
-// to S3 and deletes the temp copy (s3 driver). This avoids buffering an
-// entire video in memory.
+// Large files (course videos) come in as multipart/form-data and land on
+// local disk first, in a scratch folder -- just a transient buffer so a 1GB
+// video isn't held in memory. storage.ts then streams that temp file up to
+// S3 and deletes it; nothing is ever served from this folder.
 const TMP_DIR = path.join(process.cwd(), "uploads", "tmp");
 fs.mkdirSync(TMP_DIR, { recursive: true });
 

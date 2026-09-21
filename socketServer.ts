@@ -19,8 +19,6 @@ export const initSocketServer = (server: http.Server) => {
   });
 
   io.on('connection', (socket) => {
-    console.log('A user connected');
-
     // Each browser tab joins a room named after its Clerk user id right
     // after connecting. That lets emitToUser() below target only that
     // person's other open tabs/devices instead of broadcasting to
@@ -33,11 +31,6 @@ export const initSocketServer = (server: http.Server) => {
     socket.on('notification', (data) => {
       // Emit 'notification' event to all connected clients
       io?.emit('newNotification', data);
-    });
-
-    // Handle disconnections
-    socket.on('disconnect', () => {
-      console.log('A user disconnected');
     });
   });
 };

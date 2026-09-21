@@ -1,3 +1,4 @@
+import fs from "fs";
 import { Request, Response, NextFunction } from "express";
 import { CatchAsyncError } from "../middelware/catchAsyncErrors";
 import ErroHandler from "../utils/ErrorHandler";
@@ -8,7 +9,6 @@ import mongoose from "mongoose";
 import sendMail from "../utils/sendMails";
 import NotificationModel from "../models/notificationModel";
 import userModel from "../models/userModel";
-import axios from "axios";
 
 // Admins can manage every course. Educators can only manage a course they
 // own. A course with no `instructor` at all (legacy data from before this
@@ -359,6 +359,52 @@ export const addAnswer = CatchAsyncError(
   }
 );
 
+// get all reviews across every course -- public, powers the homepage
+// testimonials section with real learner reviews instead of hardcoded copy.
+export const getAllReviews = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const courses = await CourseModel.find({ "reviews.0": { $exists: true } }).select(
+        "name reviews"
+      );
+
+      const reviews: any[] = [];
+
+      courses.forEach((course) => {
+        course.reviews.forEach((review: any) => {
+          if (!review.comment || !review.comment.trim()) return;
+          if (!review.rating || review.rating < 4) return;
+
+          reviews.push({
+            _id: review._id,
+            name: review.user?.name || "LearnNexus Student",
+            avatar: review.user?.avatar?.url || "",
+            role: review.user?.role || "learner",
+            rating: review.rating,
+            comment: review.comment,
+            courseName: course.name,
+            createdAt: review.createdAt,
+          });
+        });
+      });
+
+      // Highest rated and most recent first, capped so the homepage marquee
+      // stays fast even as reviews pile up across hundreds of courses.
+      reviews.sort((a, b) => {
+        if (b.rating !== a.rating) return b.rating - a.rating;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+
+      res.status(200).json({
+        success: true,
+        reviews: reviews.slice(0, 60),
+      });
+    } catch (error: any) {
+      return next(new ErroHandler(error.message, 500));
+    }
+  }
+);
+
 // adding review in course
 
 interface IAddReviewData {
@@ -520,15 +566,34 @@ export const deleteCourse = CatchAsyncError(
   }
 );
 
+// Demo videos (the course preview clip) are capped tighter than lecture
+// videos - they're just a short trailer, not full course content.
+const MAX_DEMO_VIDEO_SIZE = 50 * 1024 * 1024; // 50MB
+
 // upload a course video file - stored locally in dev (uploads/videos),
 // uploaded to S3 in production (see utils/storage.ts). Returns a direct,
 // playable URL that gets saved as the lesson's videoUrl; CoursePlayer plays
-// it with a plain <video> tag instead of the VdoCipher OTP flow.
+// it directly with a plain <video> tag.
 export const uploadCourseVideo = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!req.file) {
         return next(new ErroHandler("No video file provided", 400));
+      }
+
+      if (req.body.type === "demo") {
+        if (req.file.mimetype !== "video/mp4") {
+          fs.unlink(req.file.path, () => {});
+          return next(
+            new ErroHandler("Demo video must be in MP4 format", 400)
+          );
+        }
+        if (req.file.size > MAX_DEMO_VIDEO_SIZE) {
+          fs.unlink(req.file.path, () => {});
+          return next(
+            new ErroHandler("Demo video must be 50MB or smaller", 400)
+          );
+        }
       }
 
       const uploaded = await storage.uploadFromPath(
@@ -544,48 +609,6 @@ export const uploadCourseVideo = CatchAsyncError(
         key: uploaded.key,
       });
     } catch (error: any) {
-      return next(new ErroHandler(error.message, 500));
-    }
-  }
-);
-
-// genrate video url
-export const genrateVideoUrl = CatchAsyncError(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { videoId } = req.body;
-
-      console.log("▶️ Request received to generate VdoCipher OTP");
-      console.log("📼 Video ID:", videoId);
-
-      const apiUrl = `https://dev.vdocipher.com/api/videos/${videoId}/otp`;
-
-      console.log("🌐 Hitting VdoCipher API URL:", apiUrl);
-
-      const response = await axios.post(
-        apiUrl,
-        { ttl: 300 },
-        {
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            Authorization: `Apisecret ${process.env.VDOCIPHER_API_SECRET}`,
-          },
-        }
-      );
-
-      console.log("✅ OTP and Playback Info retrieved successfully from VdoCipher");
-      res.json(response.data);
-    } catch (error: any) {
-      console.error("❌ Error while fetching VdoCipher OTP");
-
-      if (error.response) {
-        console.error("📡 VdoCipher Response Status:", error.response.status);
-        console.error("📨 VdoCipher Response Data:", error.response.data);
-        return next(new ErroHandler(`VdoCipher Error: ${JSON.stringify(error.response.data)}`, 400));
-      }
-
-      console.error("💥 Unexpected Error:", error.message);
       return next(new ErroHandler(error.message, 500));
     }
   }

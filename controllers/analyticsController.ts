@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import ErroHandler from "../utils/ErrorHandler";
 import { CatchAsyncError } from "../middelware/catchAsyncErrors";
-import { generateLast12MonthsData } from "../utils/analyticsGenrator";
+import { generateAnalyticsDataByRange, AnalyticsRange } from "../utils/analyticsGenrator";
 import userModel from "../models/userModel";
 import CourseModel from "../models/courseModel";
 import OrderModel from "../models/orderModel";
@@ -10,7 +10,8 @@ import OrderModel from "../models/orderModel";
 export const userDataAnalytics = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const users = await generateLast12MonthsData(userModel);
+      const range = (req.query.range as AnalyticsRange) || "last_year";
+      const users = await generateAnalyticsDataByRange(userModel, range);
 
       res.status(200).json({
         success: true,
@@ -27,7 +28,8 @@ export const userDataAnalytics = CatchAsyncError(
 export const CourseDataAnalytics = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const courses = await generateLast12MonthsData(CourseModel);
+      const range = (req.query.range as AnalyticsRange) || "last_year";
+      const courses = await generateAnalyticsDataByRange(CourseModel, range);
 
       res.status(201).json({
         success: true,
@@ -43,7 +45,8 @@ export const CourseDataAnalytics = CatchAsyncError(
 export const orderDataAnalytics = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const orders = await generateLast12MonthsData(OrderModel);  
+      const range = (req.query.range as AnalyticsRange) || "last_year";
+      const orders = await generateAnalyticsDataByRange(OrderModel, range);
 
       res.status(200).json({
         success: true,
