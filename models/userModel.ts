@@ -55,8 +55,7 @@ export const COURSE_LIST_NAME_MAX = 60;
 // Cap on how many courses a single user can bookmark to their wishlist.
 export const WISHLIST_LIMIT = 100;
 
-export interface IUser extends Document {
-  _id: string;
+export interface IUser extends Document<string> {
   clerkId?: string;
   name: string;
   email: string;
