@@ -1,4 +1,4 @@
-import { Document, Model } from "mongoose";
+import { Model } from "mongoose";
 
 interface MonthData {
   month: string;
@@ -7,8 +7,12 @@ interface MonthData {
   endDate: Date;
 }
 
-export async function generateLast12MonthsData<T extends Document>(
-  model: Model<T>
+// Only ever calls countDocuments(), so the document shape is irrelevant --
+// accepting Model<any> avoids coupling this to every model's exact
+// Document/_id typing (which differs, e.g. IUser's string _id vs the
+// mongoose default ObjectId).
+export async function generateLast12MonthsData(
+  model: Model<any>
 ): Promise<MonthData[]> {
   const last12Months: MonthData[] = [];
   const currentDate = new Date();
@@ -55,8 +59,8 @@ interface RangeBucket {
 // Buckets are grouped by day for short ranges (week/month), by month for
 // mid ranges (3/6/12 months), and by year for multi-year ranges -- daily
 // buckets over 3+ years would be thousands of near-empty bars.
-export async function generateAnalyticsDataByRange<T extends Document>(
-  model: Model<T>,
+export async function generateAnalyticsDataByRange(
+  model: Model<any>,
   range: AnalyticsRange = "last_year"
 ): Promise<RangeBucket[]> {
   const now = new Date();
