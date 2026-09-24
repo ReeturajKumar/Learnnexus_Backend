@@ -99,7 +99,7 @@ export const createOrder = CatchAsyncError(
       course.purchased =  course.purchased +1;
 
       await course.save();
-      newOrder(data, res);
+      await newOrder(data, res);
     } catch (error: any) {
       return next(new ErroHandler(error.message, 500));
     }
@@ -149,7 +149,7 @@ export const enrollFreeCourse = CatchAsyncError(async (req: Request, res: Respon
 export const getAllOrder = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      getAllOrderService(res);
+      await getAllOrderService(res);
     } catch (error: any) {
       return next(new ErroHandler(error.message, 500));
     }

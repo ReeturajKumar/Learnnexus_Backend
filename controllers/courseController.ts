@@ -111,7 +111,7 @@ export const getSingleCourse = CatchAsyncError(
       const courseId = req.params.id;
       const course = await CourseModel.findById(courseId)
         .select(
-          "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
+          "-courseData.videoUrl -courseData.questions -courseData.links"
         )
         // bio + role (in addition to name/avatar) so the course details
         // page's instructor card can show a real blurb and badge instead of
@@ -134,7 +134,7 @@ export const getAllCourse = CatchAsyncError(
     try {
       const courses = await CourseModel.find()
         .select(
-          "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
+          "-courseData.videoUrl -courseData.questions -courseData.links"
         )
         // so course-listing cards (catalog, "Explore More Courses", etc.)
         // can show a real instructor name/avatar instead of a placeholder.
@@ -410,7 +410,6 @@ export const getAllReviews = CatchAsyncError(
 interface IAddReviewData {
   review: string;
   rating: number;
-  userId: string;
 }
 
 export const addReview = CatchAsyncError(
@@ -531,7 +530,7 @@ export const getAdminAllCourses = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const filter = req.user?.role === "admin" ? {} : { instructor: req.user?._id };
-      getAllCourseService(res, filter);
+      await getAllCourseService(res, filter);
     } catch (error: any) {
       return next(new ErroHandler(error.message, 500));
     }

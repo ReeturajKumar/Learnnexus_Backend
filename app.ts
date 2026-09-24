@@ -1,7 +1,6 @@
 import express, { NextFunction, Request, Response } from "express";
 export const app = express();
 import cors from "cors";
-import cookieParser from "cookie-parser";
 import { clerkMiddleware } from "@clerk/express";
 import { ErrorMiddelware } from "./middelware/error";
 import userRouter from "./routes/userRoute";
@@ -15,9 +14,6 @@ import { rateLimit } from "express-rate-limit";
 
 //body parser
 app.use(express.json({ limit: "50mb" }));
-
-//cookie parser
-app.use(cookieParser());
 
 //cors
 app.use(

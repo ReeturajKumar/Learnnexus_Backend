@@ -33,7 +33,6 @@ export const getUserInfo = CatchAsyncError(
 
 interface IUpdateUserInfo {
   name?: string;
-  email?: string;
   bio?: string;
   skills?: string[];
   phoneNumber?: string;
@@ -104,9 +103,6 @@ export const updateUserInfo = CatchAsyncError(
 
 
 //update user profile picture
-interface IUpdateProfilePicture{
-  avatar: string,
-}
 export const updateProfilePicture = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
