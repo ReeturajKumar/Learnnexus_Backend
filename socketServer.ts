@@ -9,11 +9,7 @@ export const initSocketServer = (server: http.Server) => {
     // browser's cross-origin socket connection to this server gets
     // rejected before any events can flow.
     cors: {
-      origin: [
-        "http://localhost:3000",
-        "https://localhost:3000",
-        "https://learnnexus.vercel.app",
-      ],
+      origin: process.env.CLIENT_URL?.replace(/\/+$/, "") || false,
       credentials: true,
     },
   });

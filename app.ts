@@ -10,26 +10,18 @@ import notificationRouter from "./routes/notificationRoute";
 import analyticsRouter from "./routes/analyticsRoute";
 import categoryRouter from "./routes/categoryRoute";
 import faqRouter from "./routes/faqRoute";
+import platformReviewRouter from "./routes/platformReviewRoute";
 import { rateLimit } from "express-rate-limit";
 
-//body parser
 app.use(express.json({ limit: "50mb" }));
 
-//cors
 app.use(
   cors({
-    origin: [
-      "http://localhost:3000",
-      "https://localhost:3000",
-      "https://learnnexus.vercel.app",
-    ],
+    origin: process.env.CLIENT_URL?.replace(/\/+$/, "") || false,
     credentials: true,
   })
 );
 
-// Reads the Clerk session (Authorization: Bearer <token> for this
-// cross-origin frontend) and attaches it to req; getAuth(req) in
-// middelware/auth.ts reads what this puts there.
 app.use(clerkMiddleware());
 
 //api request limit
@@ -50,6 +42,7 @@ app.use("/api/v1", notificationRouter);
 app.use("/api/v1", analyticsRouter);
 app.use("/api/v1", categoryRouter);
 app.use("/api/v1", faqRouter);
+app.use("/api/v1", platformReviewRouter);
 
 //test route
 app.get("/test", (_req: Request, res: Response) => {
