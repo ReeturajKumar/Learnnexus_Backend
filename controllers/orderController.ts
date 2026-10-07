@@ -1,4 +1,5 @@
 import { NextFunction } from "express";
+import { Types } from "mongoose";
 import { Request, Response } from "express";
 import { CatchAsyncError } from "../middelware/catchAsyncErrors";
 import ErroHandler from "./../utils/ErrorHandler";
@@ -54,7 +55,11 @@ export const createOrder = CatchAsyncError(
         return next(new ErroHandler("You already purchased this course", 400));
       }
 
+      // Made here so the confirmation mail can quote the real order ID.
+      const orderId = new Types.ObjectId();
+
       const data: any = {
+        _id: orderId,
         courseId: course._id,
         userId: user?._id,
         payment_info,
@@ -62,10 +67,12 @@ export const createOrder = CatchAsyncError(
 
       const mailData = {
         order: {
-          _id: course._id.toString().slice(0, 6),
+          // Last 8 chars: the counter end of an ObjectId, unique per order.
+          // The first chars are a timestamp, shared by orders in the same second.
+          _id: orderId.toString().slice(-8).toUpperCase(),
           name: course.name,
           price: course.price,
-          Date: new Date().toLocaleDateString("en-US", {
+          date: new Date().toLocaleDateString("en-IN", {
             year: "numeric",
             month: "long",
             day: "numeric",
